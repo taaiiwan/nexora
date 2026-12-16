@@ -1,0 +1,38 @@
+{
+  "name": "nexora",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Nexora: create, chat with and share your own AI assistants (Nexorans). Intelligence, organized.",
+  "engines": {
+    "node": ">=22.6"
+  },
+  "scripts": {
+    "build": "node scripts/build.cjs",
+    "build:demo": "node scripts/build.cjs --demo",
+    "build:vercel": "node scripts/build.cjs && node scripts/build-vercel.cjs",
+    "dev": "node scripts/dev.cjs",
+    "preview": "node scripts/serve.cjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "typecheck:lib": "tsc -p tsconfig.lib.json",
+    "typecheck:sandbox": "tsc -p tsconfig.sandbox.json",
+    "test": "node --experimental-strip-types --test \"tests/**/*.test.ts\"",
+    "test:e2e": "node scripts/e2e.cjs",
+    "test:db": "node scripts/test-db.cjs",
+    "server": "node --experimental-strip-types server/index.ts",
+    "lint": "node scripts/lint.cjs",
+    "brand:render": "node scripts/brand/render.cjs"
+  },
+  "dependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "esbuild": "^0.28.0",
+    "playwright": "^1.60.0",
+    "typescript": "^6.0.0"
+  }
+}

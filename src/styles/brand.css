@@ -1,0 +1,131 @@
+/*
+ * Brand pieces: the Flow Mark, the NEXORA lockup, per-Nexoran badges and the
+ * hero sculpture. Colours are tokens only (tokens.css).
+ */
+
+/* The simplified mark. Two tones of champagne; `--mono` takes the surrounding text colour. */
+.flow-mark {
+  display: inline-block;
+  flex: none;
+  overflow: visible;
+}
+.flow-mark path.flow-mark__a {
+  stroke: var(--accent-bright);
+}
+.flow-mark path.flow-mark__b {
+  stroke: var(--accent);
+}
+.flow-mark circle.flow-mark__a {
+  fill: var(--accent-bright);
+}
+.flow-mark circle.flow-mark__b {
+  fill: var(--accent);
+}
+.flow-mark--mono path {
+  stroke: currentColor;
+}
+.flow-mark--mono circle {
+  fill: currentColor;
+}
+
+/* The lockup: mark + NEXORA, one link. */
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7em;
+  color: var(--ink);
+  text-decoration: none;
+  line-height: 1;
+  border-radius: var(--r-sm);
+}
+.wordmark__text {
+  font-weight: 500;
+  letter-spacing: var(--track-caps);
+  /* The tracking adds space after the last letter; pull it back so the lockup is optically balanced. */
+  margin-right: calc(var(--track-caps) * -1);
+}
+.wordmark--sm {
+  font-size: 0.8125rem;
+}
+.wordmark--md {
+  font-size: 0.9375rem;
+}
+.wordmark--lg {
+  font-size: 1.25rem;
+}
+.wordmark:hover .wordmark__text {
+  color: var(--accent-bright);
+}
+
+/* Per-Nexoran badge. */
+.sigil {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: var(--r-md);
+  background: var(--surface-raised);
+  border: var(--bw) solid var(--line);
+  color: var(--accent);
+}
+.sigil--flip .flow-mark {
+  transform: scaleX(-1);
+}
+.sigil--t1 .flow-mark path.flow-mark__a,
+.sigil--t1 .flow-mark circle.flow-mark__a {
+  stroke: var(--blue);
+  fill: var(--blue);
+}
+.sigil--t1 .flow-mark circle.flow-mark__a {
+  stroke: none;
+}
+.sigil--t2 .flow-mark path.flow-mark__b,
+.sigil--t2 .flow-mark circle.flow-mark__b {
+  stroke: var(--blue);
+}
+.sigil--t2 .flow-mark circle.flow-mark__b {
+  stroke: none;
+  fill: var(--blue);
+}
+.sigil--t3 .flow-mark path {
+  stroke: var(--ink-2);
+}
+.sigil--t3 .flow-mark circle {
+  fill: var(--ink-2);
+  stroke: none;
+}
+.sigil--t1 .flow-mark path.flow-mark__a {
+  fill: none;
+}
+
+/* The hero sculpture: poster underneath, live canvas on top once it is ready. */
+.sculpture {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1600 / 1100;
+  pointer-events: none;
+  user-select: none;
+}
+.sculpture__poster,
+.sculpture__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.sculpture__canvas {
+  opacity: 0;
+  transition: opacity var(--dur-slow) var(--ease);
+}
+.sculpture--live .sculpture__canvas {
+  opacity: 1;
+}
+.sculpture--live .sculpture__poster {
+  opacity: 0;
+  transition: opacity var(--dur-slow) var(--ease) var(--dur-slow);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sculpture__canvas {
+    display: none;
+  }
+}

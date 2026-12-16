@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "react": ["./scripts/shims/react.d.ts"],
+      "react/jsx-runtime": ["./scripts/shims/jsx-runtime.d.ts"],
+      "react-dom": ["./scripts/shims/react-dom.d.ts"],
+      "react-dom/client": ["./scripts/shims/react-dom-client.d.ts"]
+    }
+  }
+}

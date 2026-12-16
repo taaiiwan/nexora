@@ -1,0 +1,26 @@
+# dependencies
+node_modules
+
+# build output
+dist/
+.vercel/
+test-results/
+preview/
+coverage/
+
+# secrets and local environment (only the example file is tracked)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.supabase/
+
+# logs, archives, OS and editor files
+*.log
+*.zip
+*.tgz
+.DS_Store
+.idea/
+.vscode/
+.claude/

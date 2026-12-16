@@ -1,0 +1,204 @@
+/* pages-create.css: owned by the page work (see src/styles/index.css). */
+
+/* ---- Create hub, describe, guided ----------------------------------------------------- */
+
+.create {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+}
+
+.create--narrow {
+  max-width: 42rem;
+}
+
+.create--wide {
+  max-width: 50rem;
+}
+
+.create-options {
+  display: grid;
+  gap: var(--s-4);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 48rem) {
+  .create-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.create-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-3);
+}
+
+.create-option h2 {
+  margin: 0;
+  font-size: var(--fs-xl);
+}
+
+.create-option p {
+  margin: 0;
+}
+
+.create-option__meta {
+  font-size: var(--fs-sm);
+}
+
+.create-option .btn {
+  margin-top: auto;
+}
+
+.create-option__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--r-md);
+  background: var(--surface-raised);
+  border: var(--bw) solid var(--line);
+  color: var(--accent);
+}
+
+.create-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  flex-wrap: wrap;
+}
+
+.example-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.example-chips__label {
+  font-size: var(--fs-sm);
+}
+
+/* Example texts are long sentences: let them wrap instead of forcing the page wider than a phone. */
+.example-chips .btn {
+  max-width: 100%;
+  height: auto;
+  min-height: var(--touch);
+  padding-block: var(--s-2);
+  white-space: normal;
+  text-align: left;
+}
+
+.guided-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.guided-progress__text {
+  margin: 0;
+  font-weight: 500;
+}
+
+.guided-progress__bar {
+  height: 0.375rem;
+  border-radius: var(--r-pill);
+  background: var(--surface-raised);
+  overflow: hidden;
+}
+
+.guided-progress__bar > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: inherit;
+  transition: width 0.25s var(--ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guided-progress__bar > span {
+    transition: none;
+  }
+}
+
+.guided-step__title {
+  margin: 0;
+  font-size: var(--fs-xl);
+  outline: none;
+}
+
+.tags-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.tags-field__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* ---- Review / edit ------------------------------------------------------------------ */
+
+.review {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-6);
+}
+
+.review-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  padding: var(--s-5);
+  background: var(--surface);
+  border: var(--bw) solid var(--line);
+  border-radius: var(--r-md);
+}
+
+.review-section h2 {
+  margin: 0;
+  font-size: var(--fs-lg);
+}
+
+.review-model {
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+
+.review-savebar {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--z-nav);
+  margin-inline: calc(var(--gutter) * -1);
+  padding: var(--s-3) var(--gutter);
+  background: var(--bg);
+  border-top: var(--bw) solid var(--line);
+}
+
+.review-savebar__inner {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s-3);
+  flex-wrap: wrap;
+  max-width: 50rem;
+}
+
+.review-savebar__inner > :first-child {
+  margin-right: auto;
+}
+
+@media (max-width: 30rem) {
+  .review-section {
+    padding: var(--s-4);
+  }
+}

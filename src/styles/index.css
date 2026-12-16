@@ -1,0 +1,18 @@
+/*
+ * The one stylesheet entry point (imported by src/main.tsx). Order matters:
+ * tokens, then the base, then components, then areas.
+ * Ownership: base.css / components.css / shell.css = app core; brand.css = brand;
+ * landing.css = landing page; pages-public.css (explore, listing, legal, auth),
+ * pages-app.css (dashboard, My Nexorans, settings), pages-create.css (create, review),
+ * pages-chat.css (chat) = the page work.
+ */
+@import './tokens.css';
+@import './base.css';
+@import './components.css';
+@import './shell.css';
+@import './brand.css';
+@import './landing.css';
+@import './pages-public.css';
+@import './pages-app.css';
+@import './pages-create.css';
+@import './pages-chat.css';

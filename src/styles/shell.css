@@ -1,0 +1,482 @@
+/*
+ * shell.css: demo banner, toasts, public header/footer, signed-in app shell.
+ */
+
+/* ---- Demo banner -------------------------------------------------------------- */
+
+.demo-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-3);
+  padding: var(--s-2) var(--gutter);
+  background: var(--bg-deep);
+  border-bottom: var(--bw) solid var(--line);
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+
+.demo-banner__text {
+  text-align: center;
+}
+
+.demo-banner__long {
+  display: none;
+}
+
+@media (min-width: 44rem) {
+  .demo-banner__long {
+    display: inline;
+  }
+
+  .demo-banner__short {
+    display: none;
+  }
+}
+
+.demo-banner__close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--ink-2);
+}
+
+.demo-banner__close:hover {
+  color: var(--ink);
+  background: var(--surface);
+}
+
+/* ---- Toasts ------------------------------------------------------------------------ */
+
+.toaster {
+  position: fixed;
+  z-index: var(--z-toast);
+  left: 50%;
+  bottom: calc(var(--toast-offset, 0px) + max(var(--s-4), env(safe-area-inset-bottom)));
+  translate: -50% 0;
+  width: min(30rem, calc(100vw - 2rem));
+  pointer-events: none;
+}
+
+.toaster ul {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.toast {
+  --tone: var(--blue);
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-3) var(--s-3) var(--s-4);
+  border: var(--bw) solid color-mix(in srgb, var(--tone) 45%, var(--line));
+  border-radius: var(--r-md);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-pop);
+  animation: nx-toast-in var(--dur-slow) var(--ease);
+}
+
+.toast--success {
+  --tone: var(--success);
+}
+
+.toast--error {
+  --tone: var(--danger);
+}
+
+.toast__icon {
+  flex: none;
+  margin-top: 0.12rem;
+  color: var(--tone);
+}
+
+.toast__text {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-sm);
+}
+
+.toast__close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  margin: -0.25rem 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--ink-2);
+}
+
+.toast__close:hover {
+  color: var(--ink);
+  background: var(--surface);
+}
+
+@keyframes nx-toast-in {
+  from {
+    opacity: 0;
+    translate: 0 0.5rem;
+  }
+}
+
+/* ---- Public shell ------------------------------------------------------------------- */
+
+.public-shell {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.public-main {
+  flex: 1;
+}
+
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-nav);
+  background: var(--bg);
+  border-bottom: var(--bw) solid var(--line);
+}
+
+.site-header__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  min-height: var(--nav-h);
+}
+
+.site-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+}
+
+.site-nav__link {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  white-space: nowrap;
+  min-height: var(--touch);
+  padding: 0 var(--s-3);
+  color: var(--ink-2);
+  font-size: 0.9375rem;
+  text-decoration: none;
+}
+
+.site-nav__link:hover {
+  color: var(--ink);
+}
+
+.site-nav .btn {
+  margin-left: var(--s-2);
+}
+
+@media (max-width: 27rem) {
+  .site-nav__link--optional {
+    display: none;
+  }
+}
+
+/* The narrowest phones (320px): the lockup plus "Sign in" and "Get started" must fit on one line. */
+@media (max-width: 24rem) {
+  .site-header__inner {
+    gap: var(--s-2);
+  }
+
+  .site-nav__link {
+    padding: 0 var(--s-2);
+  }
+
+  .site-nav .btn {
+    margin-left: 0;
+    padding-inline: var(--s-3);
+  }
+
+  /* Slightly tighter lockup so nothing wraps; the mark and wordmark keep their proportions. */
+  .site-header .wordmark {
+    font-size: 0.8125rem;
+  }
+
+  .site-header .wordmark .flow-mark {
+    height: 20px;
+    width: auto;
+  }
+}
+
+.site-footer {
+  border-top: var(--bw) solid var(--line);
+  padding-block: var(--s-7);
+  margin-top: var(--s-8);
+  background: var(--bg-deep);
+}
+
+.site-footer__inner {
+  display: grid;
+  gap: var(--s-5) var(--s-7);
+  grid-template-columns: 1fr;
+}
+
+.site-footer__brand {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.site-footer__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-5);
+}
+
+.site-footer__links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+  color: var(--ink-2);
+  text-decoration: none;
+}
+
+.site-footer__links a:hover {
+  color: var(--ink);
+}
+
+.site-footer__note {
+  font-size: var(--fs-sm);
+  max-width: 44rem;
+}
+
+@media (min-width: 48rem) {
+  .site-footer__inner {
+    grid-template-columns: 1fr auto;
+    align-items: start;
+  }
+
+  .site-footer__note {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---- App shell ----------------------------------------------------------------------- */
+
+.app-shell {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.app-frame {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 100dvh;
+}
+
+.app-main {
+  flex: 1;
+  min-height: 0;
+}
+
+.app-page {
+  width: 100%;
+  max-width: 64rem;
+  margin-inline: auto;
+  padding: var(--s-6) var(--gutter) var(--s-8);
+}
+
+.app-page--fill {
+  max-width: none;
+  padding: 0;
+  height: 100%;
+}
+
+.app-shell--fill,
+.app-shell--fill .app-frame {
+  height: 100dvh;
+}
+
+.app-shell--fill .app-frame,
+.app-main--fill {
+  min-height: 0;
+}
+
+.app-main--fill {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.app-main--fill .app-page--fill {
+  flex: 1;
+  min-height: 0;
+}
+
+/* Wide screens: fixed sidebar. */
+.app-sidebar {
+  display: none;
+}
+
+@media (min-width: 56rem) {
+  .app-shell {
+    grid-template-columns: var(--sidebar) minmax(0, 1fr);
+  }
+
+  .app-sidebar {
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-5);
+    padding: var(--s-5) var(--s-4);
+    background: var(--bg-deep);
+    border-right: var(--bw) solid var(--line);
+  }
+}
+
+.app-sidebar__top {
+  padding: var(--s-1) var(--s-2);
+}
+
+.app-sidebar__create {
+  width: 100%;
+}
+
+.app-nav {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.app-nav__list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+}
+
+.app-nav__link {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: var(--touch);
+  padding: 0 var(--s-3);
+  border-radius: var(--r-md);
+  color: var(--ink-2);
+  text-decoration: none;
+  transition:
+    background var(--dur) var(--ease),
+    color var(--dur) var(--ease);
+}
+
+.app-nav__link:hover {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.app-nav__link.is-current {
+  background: var(--accent-soft);
+  color: var(--accent-bright);
+}
+
+.app-sidebar__user {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding-top: var(--s-4);
+  border-top: var(--bw) solid var(--line);
+}
+
+.app-sidebar__who {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-sidebar__name {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-sidebar__signout {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 2rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  text-align: left;
+}
+
+.app-sidebar__signout:hover {
+  color: var(--ink);
+}
+
+/* Narrow screens: top bar and a menu panel. */
+.app-topbar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-nav);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  min-height: var(--nav-h);
+  padding-inline: var(--gutter);
+  background: var(--bg);
+  border-bottom: var(--bw) solid var(--line);
+}
+
+.app-topbar__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.app-menu {
+  position: sticky;
+  top: var(--nav-h);
+  z-index: var(--z-nav);
+  padding: var(--s-3) var(--gutter) var(--s-4);
+  background: var(--bg);
+  border-bottom: var(--bw) solid var(--line);
+  box-shadow: var(--shadow-pop);
+}
+
+.app-menu__user {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  margin-top: var(--s-3);
+  padding-top: var(--s-3);
+  border-top: var(--bw) solid var(--line);
+}
+
+.app-menu__user .app-sidebar__name {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Wide screens use the sidebar instead of the top bar and menu. Placed after the base rules above so it wins. */
+@media (min-width: 56rem) {
+  .app-topbar,
+  .app-menu {
+    display: none;
+  }
+}

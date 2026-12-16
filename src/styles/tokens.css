@@ -1,0 +1,122 @@
+/*
+ * Nexora design tokens: the single source of truth for colour, type, space,
+ * radius and motion.
+ *
+ * - The --nx-* values are the official Nexora palette. src/brand/palette.ts
+ *   mirrors them for JavaScript (WebGL lighting, social image); tests/tokens.test.ts
+ *   fails if the two drift apart.
+ * - Components use the semantic roles below (--bg, --surface, --ink, --accent ...),
+ *   never the raw palette names and never colour literals. `npm run lint`
+ *   rejects colour literals anywhere in src/ outside this file and src/brand/.
+ * - Nexora is dark only. The identity is a charcoal foundation with champagne
+ *   accents and a restrained soft blue; a light theme is not part of the brand.
+ * - Status colours (danger, success) are the only values outside the palette.
+ *   They exist so errors and confirmations are legible; text and icons always
+ *   carry the meaning too, never colour alone.
+ * - Derived tones use color-mix() from the palette so no extra literals appear.
+ *
+ * Keep one declaration per line: tests/tokens.test.ts parses this block.
+ */
+:root {
+  color-scheme: dark;
+
+  /* Official palette */
+  --nx-bg-deep: #0A0A0A;
+  --nx-bg: #121212;
+  --nx-card: #191919;
+  --nx-card-raised: #222222;
+  --nx-border: #292929;
+  --nx-champagne: #B09A78;
+  --nx-champagne-bright: #E0C39A;
+  --nx-blue: #8FA9FF;
+  --nx-text: #F0F0F0;
+  --nx-text-2: #8A8A8A;
+
+  /* Status (outside the palette on purpose; see note above) */
+  --nx-danger: #E58A7C;
+  --nx-success: #8DC7A0;
+
+  /* Surfaces */
+  --bg-deep: var(--nx-bg-deep);
+  --bg: var(--nx-bg);
+  --surface: var(--nx-card);
+  --surface-raised: var(--nx-card-raised);
+  --line: var(--nx-border);
+  --line-strong: color-mix(in srgb, var(--nx-champagne) 38%, var(--nx-border));
+  /* Boundary of inputs and other controls: at least 3:1 against every surface (WCAG 1.4.11). */
+  --control-border: color-mix(in srgb, var(--nx-text-2) 78%, var(--nx-bg));
+
+  /* Text */
+  --ink: var(--nx-text);
+  --ink-2: var(--nx-text-2);
+  --ink-on-accent: var(--nx-bg-deep);
+
+  /* Accents */
+  --accent: var(--nx-champagne);
+  --accent-bright: var(--nx-champagne-bright);
+  --accent-soft: color-mix(in srgb, var(--nx-champagne) 14%, var(--nx-bg));
+  --accent-line: color-mix(in srgb, var(--nx-champagne) 45%, var(--nx-border));
+  --blue: var(--nx-blue);
+  --blue-soft: color-mix(in srgb, var(--nx-blue) 14%, var(--nx-bg));
+  --focus: var(--nx-champagne-bright);
+
+  /* Status roles */
+  --danger: var(--nx-danger);
+  --danger-soft: color-mix(in srgb, var(--nx-danger) 14%, var(--nx-bg));
+  --success: var(--nx-success);
+  --success-soft: color-mix(in srgb, var(--nx-success) 14%, var(--nx-bg));
+  --warn: var(--nx-champagne-bright);
+  --warn-soft: color-mix(in srgb, var(--nx-champagne-bright) 12%, var(--nx-bg));
+
+  /* Type */
+  --font: 'DM Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.875rem;
+  --fs-md: 1rem;
+  --fs-lg: 1.125rem;
+  --fs-xl: 1.375rem;
+  --fs-2xl: clamp(1.6rem, 1.2rem + 1.4vw, 2.125rem);
+  --fs-3xl: clamp(2rem, 1.3rem + 2.6vw, 3.25rem);
+  --fs-hero: clamp(2.5rem, 1.2rem + 5.2vw, 5.25rem);
+  --lh-tight: 1.08;
+  --lh-snug: 1.25;
+  --lh-body: 1.6;
+  --track-caps: 0.18em;
+
+  /* Space */
+  --s-1: 0.25rem;
+  --s-2: 0.5rem;
+  --s-3: 0.75rem;
+  --s-4: 1rem;
+  --s-5: 1.5rem;
+  --s-6: 2rem;
+  --s-7: 3rem;
+  --s-8: 4.5rem;
+  --s-9: 7rem;
+
+  /* Shape: deliberately small radii; nothing is pill-shaped except small badges and chips */
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --r-pill: 999px;
+  --bw: 1px;
+
+  /* Layout */
+  --gutter: clamp(1rem, 4vw, 2rem);
+  --maxw: 76rem;
+  --nav-h: 4rem;
+  --sidebar: 15.5rem;
+  --touch: 2.75rem;
+
+  /* Depth and motion */
+  --shadow-pop: 0 18px 40px rgb(0 0 0 / 0.5);
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur: 160ms;
+  --dur-slow: 320ms;
+
+  /* Stacking */
+  --z-nav: 20;
+  --z-dialog: 40;
+  --z-toast: 50;
+}

@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["src/lib/**/*.ts", "src/brand/**/*.ts", "server/**/*.ts", "tests/**/*.ts"],
+  "exclude": []
+}
