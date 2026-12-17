@@ -47,10 +47,16 @@ export type ProviderErrorCode =
 
 export class ProviderError extends Error {
   readonly code: ProviderErrorCode;
-  constructor(code: ProviderErrorCode, message: string) {
+  /**
+   * The HTTP status the provider answered with, when there was one. For the server log only
+   * (it tells an operator "out of credits" from "provider down"); it is never shown to people.
+   */
+  readonly upstreamStatus?: number;
+  constructor(code: ProviderErrorCode, message: string, upstreamStatus?: number) {
     super(message);
     this.name = 'ProviderError';
     this.code = code;
+    if (upstreamStatus !== undefined) this.upstreamStatus = upstreamStatus;
   }
 }
 

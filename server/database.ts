@@ -72,8 +72,11 @@ export function mapDatabaseError(status: number, body: unknown): ServerError {
   }
 }
 
+/** Longest wait for one database call. Also used to budget the platform's function time limit (scripts/build-vercel.cjs). */
+export const DB_CALL_TIMEOUT_MS = 15_000;
+
 export function createDatabase(cfg: SupabaseConfig, fetchImpl: Fetch = fetch): Database {
-  const timeout = () => AbortSignal.timeout(15_000);
+  const timeout = () => AbortSignal.timeout(DB_CALL_TIMEOUT_MS);
   const down = () => new ServerError(503, 'unexpected', 'Nexora’s database can’t be reached right now. Try again in a moment.');
 
   return {

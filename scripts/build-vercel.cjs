@@ -30,6 +30,14 @@ const out = flag('--out', path.join(root, '.vercel', 'output'));
 
 const ROUTES = ['health', 'chat/send', 'chat/retry', 'account/delete'];
 
+/**
+ * The platform's time limit for one API call, in seconds. It must be LONGER than the longest the app
+ * itself can wait, so the app's own timeouts (clear messages, nothing half-stored) always fire first:
+ * sign-in check + three database calls (4 x 15 s) + the longest allowed model wait (AI_TIMEOUT_MS
+ * maximum, 120 s) = 180 s, plus a margin. tests/vercel-config.test.ts checks this sum against the code.
+ */
+const MAX_DURATION_SECONDS = 200;
+
 const HEADERS = {
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'strict-origin-when-cross-origin',
@@ -37,7 +45,7 @@ const HEADERS = {
   'permissions-policy': 'camera=(), microphone=(), geolocation=()',
 };
 
-(async () => {
+async function main() {
   if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error(`${path.relative(process.cwd(), dist)} has no index.html. Run "node scripts/build.cjs" first.`);
   const result = await esbuild.build({
     absWorkingDir: root,
@@ -67,11 +75,17 @@ const HEADERS = {
     fs.writeFileSync(path.join(dir, 'index.mjs'), code);
     fs.writeFileSync(
       path.join(dir, '.vc-config.json'),
-      JSON.stringify({ runtime: 'nodejs22.x', handler: 'index.mjs', launcherType: 'Nodejs', shouldAddHelpers: false, maxDuration: 60 }, null, 2),
+      JSON.stringify({ runtime: 'nodejs22.x', handler: 'index.mjs', launcherType: 'Nodejs', shouldAddHelpers: false, maxDuration: MAX_DURATION_SECONDS }, null, 2),
     );
   }
   console.log(`Packaged ${path.relative(process.cwd(), dist)} and ${ROUTES.length} API routes (${(code.length / 1024).toFixed(1)} kB each) into ${path.relative(process.cwd(), out)}`);
-})().catch((e) => {
-  console.error(e.message || e);
-  process.exit(1);
-});
+}
+
+if (require.main === module) {
+  main().catch((e) => {
+    console.error(e.message || e);
+    process.exit(1);
+  });
+}
+
+module.exports = { MAX_DURATION_SECONDS };

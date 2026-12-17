@@ -9,7 +9,7 @@
  * There is no routing or fallback between providers; that is out of scope.
  */
 import { ProviderError } from '../src/lib/provider.ts';
-import type { ChatProvider, ChatReply, ChatRequest, ChatTurn } from '../src/lib/provider.ts';
+import type { ChatProvider, ChatReply, ChatRequest, ChatTurn, ProviderErrorCode } from '../src/lib/provider.ts';
 import type { LiveProviderConfig } from './config.ts';
 
 type Fetch = typeof fetch;
@@ -35,16 +35,52 @@ const MESSAGES = {
   bad_response: 'The model didn’t give a usable answer. Try again, or ask in a different way.',
   unavailable: 'The model provider can’t be reached right now. Try again in a little while.',
   aborted: 'The reply was stopped.',
+  // The server's own account or credentials were refused (out of credits, key not accepted). Nothing the person can fix.
+  service_paused: 'Replies are paused on our side right now. Please try again later.',
+  // The provider refused this particular message (moderation). The person can change it.
+  blocked: 'The model couldn’t answer that message. Try rewording it.',
 } as const;
 
-const fail = (code: keyof typeof MESSAGES): ProviderError => new ProviderError(code, MESSAGES[code]);
+type MessageKey = keyof typeof MESSAGES;
 
-function fromStatus(status: number): ProviderError {
-  if (status === 429) return fail('rate_limited');
-  if (status === 408 || status === 504) return fail('timeout');
-  // 401 and 403 mean the server's own credentials were refused: an operator problem, not the person's.
-  if (status === 401 || status === 403 || status >= 500) return fail('unavailable');
-  return fail('bad_response');
+/** The ProviderErrorCode each message travels under. Two of them reuse an existing code, so the contract is unchanged. */
+const CODE_OF: Record<MessageKey, ProviderErrorCode> = {
+  rate_limited: 'rate_limited',
+  timeout: 'timeout',
+  bad_response: 'bad_response',
+  unavailable: 'unavailable',
+  aborted: 'aborted',
+  service_paused: 'unavailable',
+  blocked: 'bad_response',
+};
+
+const fail = (key: MessageKey, upstreamStatus?: number): ProviderError => new ProviderError(CODE_OF[key], MESSAGES[key], upstreamStatus);
+
+/**
+ * A 403 can mean two different things. OpenRouter answers 403 both when the key lacks permission
+ * and when it moderated the person's message; only the second one carries `error.metadata.reasons`
+ * or `flagged_input`. The body is read here for that one question only. Nothing from it is ever
+ * copied into a message or a log line.
+ */
+function isContentBlock(body: string): boolean {
+  try {
+    const meta = (JSON.parse(body) as { error?: { metadata?: unknown } }).error?.metadata;
+    if (!meta || typeof meta !== 'object') return false;
+    const m = meta as { reasons?: unknown; flagged_input?: unknown };
+    return Array.isArray(m.reasons) || typeof m.flagged_input === 'string';
+  } catch {
+    return false;
+  }
+}
+
+function fromStatus(status: number, body = ''): ProviderError {
+  if (status === 429) return fail('rate_limited', status);
+  if (status === 408 || status === 504) return fail('timeout', status);
+  // 402 (out of credits) and 401 (key not accepted) are an operator problem, not the person's.
+  if (status === 401 || status === 402) return fail('service_paused', status);
+  if (status === 403) return fail(isContentBlock(body) ? 'blocked' : 'service_paused', status);
+  if (status >= 500) return fail('unavailable', status);
+  return fail('bad_response', status);
 }
 
 interface Call {
@@ -117,9 +153,10 @@ export function createLiveProvider(cfg: LiveProviderConfig, fetchImpl: Fetch = f
           throw fail('unavailable');
         }
         if (!res.ok) {
-          // Drain the body so the connection can be reused; never read it into a message.
-          await res.arrayBuffer().catch(() => undefined);
-          throw fromStatus(res.status);
+          // Drain the body so the connection can be reused. Only a 403 is looked at (first 8 kB), to tell
+          // a moderated message from a refused key; no text from it ever reaches a message or the log.
+          const raw = await res.arrayBuffer().catch(() => new ArrayBuffer(0));
+          throw fromStatus(res.status, res.status === 403 ? new TextDecoder().decode(raw.slice(0, 8192)) : '');
         }
         let json: unknown;
         try {

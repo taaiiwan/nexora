@@ -133,6 +133,8 @@ export function createHandler(deps: HandlerDeps): (req: HttpRequest) => Promise<
       text = out.text.trim().slice(0, MAX_REPLY_CHARS).trim();
     } catch (err) {
       if (err instanceof ProviderError) {
+        // For the operator: the provider's HTTP status tells "out of credits" (402) from "provider down" (5xx). No text, no keys.
+        deps.log?.({ event: 'provider_error', providerCode: err.code, upstreamStatus: err.upstreamStatus });
         const status = err.code === 'timeout' ? 504 : err.code === 'aborted' ? 499 : 502;
         throw new ServerError(status, 'provider', err.message, { providerCode: err.code, userMessageId });
       }
