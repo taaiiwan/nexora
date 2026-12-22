@@ -11,6 +11,7 @@
 import { ProviderError } from '../src/lib/provider.ts';
 import type { ChatProvider, ChatReply, ChatRequest, ChatTurn, ProviderErrorCode } from '../src/lib/provider.ts';
 import type { LiveProviderConfig } from './config.ts';
+import { ERROR_BODY_CAP_BYTES, readBounded } from './bounded-body.ts';
 
 type Fetch = typeof fetch;
 
@@ -56,29 +57,49 @@ const CODE_OF: Record<MessageKey, ProviderErrorCode> = {
 
 const fail = (key: MessageKey, upstreamStatus?: number): ProviderError => new ProviderError(CODE_OF[key], MESSAGES[key], upstreamStatus);
 
+/** Which provider's error conventions apply. Chosen from the configuration alone; there is no extra setting. */
+export type ProviderFlavour = 'anthropic' | 'openrouter' | 'generic';
+
+export function providerFlavour(cfg: Pick<LiveProviderConfig, 'kind' | 'baseUrl'>): ProviderFlavour {
+  if (cfg.kind === 'anthropic') return 'anthropic';
+  try {
+    const host = new URL(cfg.baseUrl).hostname.toLowerCase();
+    if (host === 'openrouter.ai' || host.endsWith('.openrouter.ai')) return 'openrouter';
+  } catch {
+    /* an unparseable base URL is not OpenRouter */
+  }
+  return 'generic';
+}
+
 /**
- * A 403 can mean two different things. OpenRouter answers 403 both when the key lacks permission
- * and when it moderated the person's message; only the second one carries `error.metadata.reasons`
- * or `flagged_input`. The body is read here for that one question only. Nothing from it is ever
- * copied into a message or a log line.
+ * A 403 can mean two different things, and only OpenRouter uses it for both: it answers 403 when the
+ * key lacks permission and when it moderated the person's message; only the second carries
+ * `error.metadata.reasons` or `flagged_input`. Anthropic and OpenAI-style servers never use that shape,
+ * so for them a 403 is always a refusal of our own account or region. The body is read for that one
+ * question only, and nothing from it is ever copied into a message or a log line.
  */
 function isContentBlock(body: string): boolean {
   try {
     const meta = (JSON.parse(body) as { error?: { metadata?: unknown } }).error?.metadata;
     if (!meta || typeof meta !== 'object') return false;
     const m = meta as { reasons?: unknown; flagged_input?: unknown };
-    return Array.isArray(m.reasons) || typeof m.flagged_input === 'string';
+    const filled = (v: unknown): boolean => typeof v === 'string' && v.trim() !== '';
+    // Empty markers ([] or '') say nothing was flagged, so they are not a moderation answer.
+    return (Array.isArray(m.reasons) && m.reasons.some(filled)) || filled(m.flagged_input);
   } catch {
     return false;
   }
 }
 
-function fromStatus(status: number, body = ''): ProviderError {
+/** Only an OpenRouter 403 needs its body; for every other answer the status alone decides. */
+const needsBody = (flavour: ProviderFlavour, status: number): boolean => flavour === 'openrouter' && status === 403;
+
+function fromStatus(status: number, flavour: ProviderFlavour, body = ''): ProviderError {
   if (status === 429) return fail('rate_limited', status);
   if (status === 408 || status === 504) return fail('timeout', status);
   // 402 (out of credits) and 401 (key not accepted) are an operator problem, not the person's.
   if (status === 401 || status === 402) return fail('service_paused', status);
-  if (status === 403) return fail(isContentBlock(body) ? 'blocked' : 'service_paused', status);
+  if (status === 403) return fail(needsBody(flavour, status) && isContentBlock(body) ? 'blocked' : 'service_paused', status);
   if (status >= 500) return fail('unavailable', status);
   return fail('bad_response', status);
 }
@@ -120,6 +141,7 @@ function openAiCall(cfg: LiveProviderConfig, req: ChatRequest): Call {
 }
 
 export function createLiveProvider(cfg: LiveProviderConfig, fetchImpl: Fetch = fetch): ChatProvider {
+  const flavour = providerFlavour(cfg);
   return {
     id: cfg.kind,
     label: 'Live model',
@@ -128,12 +150,16 @@ export function createLiveProvider(cfg: LiveProviderConfig, fetchImpl: Fetch = f
       if (req.signal?.aborted) throw fail('aborted');
       const call = cfg.kind === 'anthropic' ? anthropicCall(cfg, req) : openAiCall(cfg, req);
 
+      // The caller may allow less time than the configured limit (the rest of the request's budget), never more.
+      const waitMs = Math.min(cfg.timeoutMs, req.maxWaitMs ?? Number.POSITIVE_INFINITY);
+      if (waitMs <= 0) throw fail('timeout');
+
       const controller = new AbortController();
       let timedOut = false;
       const timer = setTimeout(() => {
         timedOut = true;
         controller.abort();
-      }, cfg.timeoutMs);
+      }, waitMs);
       const onCallerAbort = () => controller.abort();
       req.signal?.addEventListener('abort', onCallerAbort, { once: true });
 
@@ -153,10 +179,10 @@ export function createLiveProvider(cfg: LiveProviderConfig, fetchImpl: Fetch = f
           throw fail('unavailable');
         }
         if (!res.ok) {
-          // Drain the body so the connection can be reused. Only a 403 is looked at (first 8 kB), to tell
-          // a moderated message from a refused key; no text from it ever reaches a message or the log.
-          const raw = await res.arrayBuffer().catch(() => new ArrayBuffer(0));
-          throw fromStatus(res.status, res.status === 403 ? new TextDecoder().decode(raw.slice(0, 8192)) : '');
+          // At most 8 kB is ever read (the rest is cancelled). Only an OpenRouter 403 looks at it, to tell a
+          // moderated message from a refused key; no text from it ever reaches a message or the log.
+          const { bytes } = await readBounded(res, ERROR_BODY_CAP_BYTES);
+          throw fromStatus(res.status, flavour, needsBody(flavour, res.status) ? new TextDecoder().decode(bytes) : '');
         }
         let json: unknown;
         try {

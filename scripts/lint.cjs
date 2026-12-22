@@ -13,6 +13,8 @@
  *  placeholder     No lorem ipsum.
  *  img-alt         Every <img> declares alt (empty alt for decoration).
  *  html            index.html has the Nexora title and the theme colour.
+ *  raw-fetch       In server/, only database.ts, providers.ts and bounded-body.ts may call
+ *                  fetch (they bound their waits and bodies). Anything else needs `lint-allow-fetch`.
  *
  * Exit code 1 on any finding.
  */
@@ -79,6 +81,15 @@ for (const file of [...srcFiles, ...publicFiles]) {
   }
 }
 
+const FETCH_ALLOWED = new Set(['database.ts', 'providers.ts', 'bounded-body.ts']);
+const serverFiles = walk(path.join(root, 'server'), ['.ts']);
+for (const file of serverFiles) {
+  if (FETCH_ALLOWED.has(path.basename(file))) continue;
+  fs.readFileSync(file, 'utf8').split('\n').forEach((text, i) => {
+    if (/\b(?:fetch|fetchImpl)\s*\(/.test(text) && !text.includes('lint-allow-fetch')) add(file, i + 1, 'raw-fetch', 'Calls to fetch in server/ belong in database.ts or providers.ts, where the wait and the body are bounded.');
+  });
+}
+
 const indexHtml = path.join(root, 'public', 'index.html');
 if (fs.existsSync(indexHtml)) {
   const html = fs.readFileSync(indexHtml, 'utf8');
@@ -98,4 +109,4 @@ if (problems.length) {
   console.error(`\n${problems.length} problem${problems.length === 1 ? '' : 's'} found.`);
   process.exit(1);
 }
-console.log(`Lint passed (${srcFiles.length} source files, ${publicFiles.length} public files).`);
+console.log(`Lint passed (${srcFiles.length + serverFiles.length} source files, ${publicFiles.length} public files).`);

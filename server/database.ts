@@ -7,6 +7,9 @@
  * The service-role key is sent only to SUPABASE_URL, only from here.
  */
 import type { SupabaseConfig } from './config.ts';
+import { DB_CALL_TIMEOUT_MS } from './budget.ts';
+
+export { DB_CALL_TIMEOUT_MS };
 
 type Fetch = typeof fetch;
 
@@ -31,15 +34,20 @@ export class ServerError extends Error {
   }
 }
 
+/** Per-call options. `timeoutMs` can only shorten the call's own limit (DB_CALL_TIMEOUT_MS), never lengthen it. */
+export interface CallOptions {
+  timeoutMs?: number;
+}
+
 export interface Database {
   /** The id of the person a session token belongs to, or a ServerError(401). */
-  verifyUser(accessToken: string): Promise<string>;
-  rpc<T>(name: string, args: Record<string, unknown>): Promise<T>;
+  verifyUser(accessToken: string, opts?: CallOptions): Promise<string>;
+  rpc<T>(name: string, args: Record<string, unknown>, opts?: CallOptions): Promise<T>;
   /**
    * Deletes the sign-in record of a person (Supabase Auth admin API, service-role key). The database
    * cascades from there: profile, Nexorans, conversations, messages, saves, reports, usage.
    */
-  deleteUser(userId: string): Promise<void>;
+  deleteUser(userId: string, opts?: CallOptions): Promise<void>;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -72,20 +80,17 @@ export function mapDatabaseError(status: number, body: unknown): ServerError {
   }
 }
 
-/** Longest wait for one database call. Also used to budget the platform's function time limit (scripts/build-vercel.cjs). */
-export const DB_CALL_TIMEOUT_MS = 15_000;
-
 export function createDatabase(cfg: SupabaseConfig, fetchImpl: Fetch = fetch): Database {
-  const timeout = () => AbortSignal.timeout(DB_CALL_TIMEOUT_MS);
+  const timeout = (o?: CallOptions) => AbortSignal.timeout(Math.max(1, Math.min(DB_CALL_TIMEOUT_MS, o?.timeoutMs ?? DB_CALL_TIMEOUT_MS)));
   const down = () => new ServerError(503, 'unexpected', 'Nexora’s database can’t be reached right now. Try again in a moment.');
 
   return {
-    async verifyUser(accessToken) {
+    async verifyUser(accessToken, opts) {
       let res: Response;
       try {
         res = await fetchImpl(`${cfg.url}/auth/v1/user`, {
           headers: { apikey: cfg.anonKey, authorization: `Bearer ${accessToken}` },
-          signal: timeout(),
+          signal: timeout(opts),
           redirect: 'error',
         });
       } catch {
@@ -98,14 +103,14 @@ export function createDatabase(cfg: SupabaseConfig, fetchImpl: Fetch = fetch): D
       return user.id;
     },
 
-    async deleteUser(userId) {
+    async deleteUser(userId, opts) {
       if (!isUuid(userId)) throw new ServerError(400, 'invalid', 'That account isn’t valid.');
       let res: Response;
       try {
         res = await fetchImpl(`${cfg.url}/auth/v1/admin/users/${userId}`, {
           method: 'DELETE',
           headers: { apikey: cfg.serviceRoleKey, authorization: `Bearer ${cfg.serviceRoleKey}` },
-          signal: timeout(),
+          signal: timeout(opts),
           redirect: 'error',
         });
       } catch {
@@ -116,14 +121,14 @@ export function createDatabase(cfg: SupabaseConfig, fetchImpl: Fetch = fetch): D
       if (!res.ok) throw new ServerError(503, 'unexpected', 'We couldn’t delete the account just now. Nothing was lost. Try again in a moment.');
     },
 
-    async rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
+    async rpc<T>(name: string, args: Record<string, unknown>, opts?: CallOptions): Promise<T> {
       let res: Response;
       try {
         res = await fetchImpl(`${cfg.url}/rest/v1/rpc/${name}`, {
           method: 'POST',
           headers: { 'content-type': 'application/json', accept: 'application/json', apikey: cfg.serviceRoleKey, authorization: `Bearer ${cfg.serviceRoleKey}` },
           body: JSON.stringify(args),
-          signal: timeout(),
+          signal: timeout(opts),
           redirect: 'error',
         });
       } catch {

@@ -15,11 +15,28 @@ It is **not fully operational**: `/api/health` answers 503 until `SUPABASE_SERVI
 The demo build exists only on purpose: `npm run build:demo`. The test suite uses it.
 
 ## Time limits
-A chat call is: check the person's sign-in + store the message + read the conversation + (model) + store the reply.
-Each database-side call waits at most 15 s (`DB_CALL_TIMEOUT_MS`) and the model at most `AI_TIMEOUT_MS` (default 60 s, ceiling 120 s):
-4 x 15 + 120 = 180 s worst case. The platform limit is **200 s** (`MAX_DURATION_SECONDS` in `scripts/build-vercel.cjs`), so the
-app's own timeouts always fire first and the person gets a clear message. `tests/vercel-config.test.ts` fails if either side changes
-without the other.
+One request gets one **time budget** (`REQUEST_BUDGET_MS` in `server/budget.ts`): 180 s = the packaged function limit of **200 s**
+(`MAX_DURATION_SECONDS` in `scripts/build-vercel.cjs`) minus a 20 s platform slack (`PLATFORM_SLACK_MS`).
+
+- Every database-side call waits at most 15 s (`DB_CALL_TIMEOUT_MS`) **or what is left of the budget**, whichever is less.
+- The model waits at most `AI_TIMEOUT_MS` (default 60 s, ceiling 120 s) **or what is left minus 15 s kept for recording the reply**.
+  If less than 5 s would be left for it, the model is not called at all and the person gets the "took too long" message.
+- Reading the request body has its own 10 s deadline (408), and that time counts against the budget.
+- A chat send is 3 database calls, the model, then 1 database call: 3 x 15 + 120 + 15 = 180 s at the very worst.
+- The browser waits **190 s** (`DEFAULT_CHAT_TIMEOUT_MS`, `src/lib/supabase/backend.ts`), longer than the budget, so the server's clear
+  message arrives before the browser gives up. If the browser does go away, the server cancels the model call.
+
+`tests/budget.test.ts` and `tests/vercel-config.test.ts` fail if any of these numbers drift apart.
+
+**Not measured:** function cold-start time. The 20 s slack is a provisional allowance for it and for sending the response; it has no
+measurement behind it yet. Measure it on a Preview deployment before relying on the margin.
+
+**Not verified:** that the platform really runs the functions for 200 s. That depends on Fluid Compute (the Hobby limit is 300 s with it;
+without it the function limit is lower). We deliberately do not set `"fluid": true` in `vercel.json`. To check:
+1. Vercel dashboard, project `nexora-app`, Settings, Functions: Fluid Compute should be on.
+2. `vercel inspect <deployment-url> --json` lists each function with its `timeout`; all four should say 200.
+3. On a Preview deployment, point `AI_BASE_URL` at a deliberately slow test endpoint and confirm the person sees the timeout message
+   at about the configured limit and not a platform error page.
 
 ## Environment variables
 | Name | Where | Secret? | Notes |

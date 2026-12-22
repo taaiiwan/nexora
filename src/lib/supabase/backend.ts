@@ -223,6 +223,13 @@ const toListing = (r: ListingRow): PublicListing => ({
   saveCount: Number(r.save_count) || 0,
 });
 
+/**
+ * How long the browser waits for a chat reply. It must stay longer than the server's request budget
+ * (REQUEST_BUDGET_MS in server/budget.ts, 180 s): the server then always answers first, with a clear
+ * message, and the browser's own timeout is only a last resort. A test keeps the two in step.
+ */
+export const DEFAULT_CHAT_TIMEOUT_MS = 190_000;
+
 const isObj = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v);
 const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
 
@@ -233,7 +240,7 @@ export function createSupabaseBackend(options: SupabaseBackendOptions): Backend 
   const now = options.now ?? (() => Date.now());
   const apiBase = (options.apiBase ?? '/api').replace(/\/+$/, '');
   const timeoutMs = options.timeoutMs ?? 20_000;
-  const chatTimeoutMs = options.chatTimeoutMs ?? 90_000;
+  const chatTimeoutMs = options.chatTimeoutMs ?? DEFAULT_CHAT_TIMEOUT_MS;
   const nowS = (): number => Math.floor(now() / 1000);
   const iso = (epochS: number): string => new Date(epochS * 1000).toISOString();
 

@@ -25,6 +25,11 @@ export interface ChatRequest {
   /** The new user message. */
   message: string;
   signal?: AbortSignal;
+  /**
+   * The most time this call may take, when the caller has less left than the provider's own limit.
+   * The shorter of the two applies. Zero or less means "no time left": the call fails as a timeout.
+   */
+  maxWaitMs?: number;
   /** Called with the reply so far while it is being produced (streaming). Optional. */
   onPartial?: (textSoFar: string) => void;
 }

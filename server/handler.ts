@@ -18,6 +18,8 @@ import type { PromptConfig } from '../src/lib/prompt.ts';
 import { PROVIDER_SETUP_HELP, ProviderError } from '../src/lib/provider.ts';
 import type { ChatProvider, ChatTurn } from '../src/lib/provider.ts';
 import { ServerError, isUuid } from './database.ts';
+import { DB_CALL_TIMEOUT_MS, MIN_MODEL_WAIT_MS, POST_MODEL_DB_CALLS, createBudget } from './budget.ts';
+import type { Budget } from './budget.ts';
 import type { Database } from './database.ts';
 import type { ServerConfig } from './config.ts';
 
@@ -31,6 +33,8 @@ export interface HttpRequest {
   body: unknown;
   /** Fires when the browser goes away, so a model call can be cancelled. */
   signal?: AbortSignal;
+  /** When the request began (ms, same clock as HandlerDeps.now). Default: when handle() is called. Counts against the budget. */
+  startedAt?: number;
 }
 
 export interface HttpResponse {
@@ -46,6 +50,13 @@ export interface HandlerDeps {
   provider: ChatProvider | null;
   /** Receives one line per request. Never given message text, tokens or keys. */
   log?: (line: Record<string, unknown>) => void;
+  /**
+   * The most time one request may take in total. Every database call and the model call then get only
+   * what is left (see server/budget.ts). Unset: each call keeps its own limit, as on a long-running server.
+   */
+  budgetMs?: number;
+  /** Clock for the budget, in ms. Tests pass a fake one. */
+  now?: () => number;
 }
 
 export const MAX_MESSAGE_CHARS = 4000;
@@ -117,11 +128,31 @@ export function createHandler(deps: HandlerDeps): (req: HttpRequest) => Promise<
     return text;
   }
 
+  /**
+   * Options for the next database call: its own limit, or less when the request's budget is nearly spent.
+   * With no budget there is nothing to add. With no time left the request stops here, before another call starts.
+   */
+  function dbCall(budget: Budget | null, userMessageId?: string): { timeoutMs?: number } {
+    if (!budget) return {};
+    const ms = Math.min(DB_CALL_TIMEOUT_MS, budget.remaining());
+    if (ms <= 0) throw new ServerError(504, 'unavailable', 'This is taking longer than expected. Try again in a moment.', { userMessageId });
+    return { timeoutMs: ms };
+  }
+
   /** Builds the prompt from the stored context, asks the provider, stores the reply. */
-  async function reply(userId: string, conversationId: string, signal: AbortSignal | undefined, userMessageId?: string): Promise<{ assistantMessageId: string; reply: string }> {
+  async function reply(userId: string, conversationId: string, signal: AbortSignal | undefined, budget: Budget | null, userMessageId?: string): Promise<{ assistantMessageId: string; reply: string }> {
     const provider = deps.provider;
     if (!provider) throw new ServerError(503, 'provider', PROVIDER_SETUP_HELP, { providerCode: 'not_configured', userMessageId });
-    const ctx = await deps.db.rpc<ChatContext>('server_chat_context', { p_user_id: userId, p_conversation_id: conversationId });
+    const ctx = await deps.db.rpc<ChatContext>('server_chat_context', { p_user_id: userId, p_conversation_id: conversationId }, dbCall(budget, userMessageId));
+    // The model may use what is left, minus what recording the reply will need. Too little left: do not start it.
+    let maxWaitMs: number | undefined;
+    if (budget) {
+      maxWaitMs = budget.remaining() - POST_MODEL_DB_CALLS * DB_CALL_TIMEOUT_MS;
+      if (maxWaitMs < MIN_MODEL_WAIT_MS) {
+        deps.log?.({ event: 'provider_error', providerCode: 'timeout', reason: 'budget_spent_before_model' });
+        throw new ServerError(504, 'provider', 'The model took too long to answer. Try again.', { providerCode: 'timeout', userMessageId });
+      }
+    }
     let text: string;
     try {
       const out = await provider.complete({
@@ -129,6 +160,7 @@ export function createHandler(deps: HandlerDeps): (req: HttpRequest) => Promise<
         history: trimHistory(ctx.history ?? []),
         message: ctx.message,
         signal,
+        ...(maxWaitMs !== undefined ? { maxWaitMs } : {}),
       });
       text = out.text.trim().slice(0, MAX_REPLY_CHARS).trim();
     } catch (err) {
@@ -141,11 +173,11 @@ export function createHandler(deps: HandlerDeps): (req: HttpRequest) => Promise<
       throw new ServerError(502, 'provider', 'The model didn’t give a usable answer. Try again.', { providerCode: 'bad_response', userMessageId });
     }
     if (!text) throw new ServerError(502, 'provider', 'The model didn’t give a usable answer. Try again.', { providerCode: 'bad_response', userMessageId });
-    const assistantMessageId = await deps.db.rpc<string>('server_record_reply', { p_user_id: userId, p_conversation_id: conversationId, p_content: text, p_demo: false });
+    const assistantMessageId = await deps.db.rpc<string>('server_record_reply', { p_user_id: userId, p_conversation_id: conversationId, p_content: text, p_demo: false }, dbCall(budget, userMessageId));
     return { assistantMessageId, reply: text };
   }
 
-  async function route(req: HttpRequest): Promise<HttpResponse> {
+  async function route(req: HttpRequest, budget: Budget | null): Promise<HttpResponse> {
     if (req.method === 'OPTIONS') {
       const cors = corsHeaders(req);
       if (!Object.keys(cors).length) return respond(req, 403, { error: { code: 'forbidden', message: 'This origin is not allowed.' } });
@@ -168,15 +200,15 @@ export function createHandler(deps: HandlerDeps): (req: HttpRequest) => Promise<
       const conversationId = conversationIdOf(req.body);
       const message = req.path === '/api/chat/send' ? messageOf(req.body) : '';
 
-      const userId = await deps.db.verifyUser(token);
+      const userId = await deps.db.verifyUser(token, dbCall(budget));
       // Without a provider nothing can be answered, so do not store a message that will never get a reply.
       if (!deps.provider) throw new ServerError(503, 'provider', PROVIDER_SETUP_HELP, { providerCode: 'not_configured' });
 
       let userMessageId: string | undefined;
       if (req.path === '/api/chat/send') {
-        userMessageId = await deps.db.rpc<string>('server_store_user_message', { p_user_id: userId, p_conversation_id: conversationId, p_content: message });
+        userMessageId = await deps.db.rpc<string>('server_store_user_message', { p_user_id: userId, p_conversation_id: conversationId, p_content: message }, dbCall(budget));
       }
-      const done = await reply(userId, conversationId, req.signal, userMessageId);
+      const done = await reply(userId, conversationId, req.signal, budget, userMessageId);
       return respond(req, 200, { userMessageId: userMessageId ?? null, assistantMessageId: done.assistantMessageId, reply: done.reply });
     }
 
@@ -184,8 +216,8 @@ export function createHandler(deps: HandlerDeps): (req: HttpRequest) => Promise<
       if (req.method !== 'POST') return respond(req, 405, { error: { code: 'invalid', message: 'Use POST.' } }, { allow: 'POST' });
       const token = bearer(req);
       // The person is identified by their verified token only. The request body is ignored.
-      const userId = await deps.db.verifyUser(token);
-      await deps.db.deleteUser(userId);
+      const userId = await deps.db.verifyUser(token, dbCall(budget));
+      await deps.db.deleteUser(userId, dbCall(budget));
       return respond(req, 200, { deleted: true });
     }
 
@@ -194,9 +226,11 @@ export function createHandler(deps: HandlerDeps): (req: HttpRequest) => Promise<
 
   return async function handle(req: HttpRequest): Promise<HttpResponse> {
     const t0 = Date.now();
+    const clock = deps.now ?? Date.now;
+    const budget = deps.budgetMs !== undefined ? createBudget(deps.budgetMs, clock, req.startedAt) : null;
     let res: HttpResponse;
     try {
-      res = await route(req);
+      res = await route(req, budget);
     } catch (err) {
       if (err instanceof ServerError) res = errorResponse(req, err);
       else res = errorResponse(req, new ServerError(500, 'unexpected', 'Something went wrong on our side. Try again.'));

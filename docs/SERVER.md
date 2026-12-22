@@ -27,6 +27,23 @@ browser stopped the reply), `unexpected` 500.
 A provider failure keeps the person's message, so the browser can offer "Try again". With no provider
 configured, nothing is stored and the answer is `503` with `providerCode: "not_configured"`.
 
+### How provider answers are mapped
+What the person sees never contains provider text. The provider's HTTP status goes to the server log only (`provider_error`, `upstreamStatus`).
+
+| Provider answers | Person sees | `providerCode` |
+|---|---|---|
+| 429 | "busy, try again later" | `rate_limited` |
+| 408, 504, or our own wait running out | "took too long" | `timeout` |
+| 401, 402 (any provider) | "Replies are paused on our side" | `unavailable` |
+| 403 from **OpenRouter** with `error.metadata.reasons` (list) or `flagged_input` (text) | "couldn't answer that message, try rewording" | `bad_response` |
+| 403 from OpenRouter without those, or **any** 403 from Anthropic or another server | "Replies are paused on our side" | `unavailable` |
+| 5xx | "can't be reached" | `unavailable` |
+| anything else | "no usable answer" | `bad_response` |
+
+OpenRouter is recognised by `AI_BASE_URL` (host `openrouter.ai` or a subdomain), Anthropic by `AI_PROVIDER=anthropic`; there is no extra setting.
+At most 8 kB of an error body is read (`server/bounded-body.ts`), and only an OpenRouter 403 looks at it. Billing and quota problems on other
+providers (for example OpenAI's 429 "quota exceeded") are still shown as "busy"; mapping those needs the error code and is not done yet.
+
 ## Configuration
 
 All from environment variables (`.env.example` lists the names; never commit values).
